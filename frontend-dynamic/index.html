@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>家庭记账管理系统 v1.3.0</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; min-height: 100vh; }
+        .login-page { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-container { background: white; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 100%; max-width: 400px; overflow: hidden; }
+        .login-header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px 30px; text-align: center; }
+        .login-header h1 { font-size: 28px; font-weight: 600; margin-bottom: 10px; }
+        .login-form { padding: 40px 30px; }
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; color: #4a5568; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        .form-control { width: 100%; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 16px; }
+        .form-control:focus { outline: none; border-color: #667eea; }
+        .btn-login { width: 100%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; padding: 16px; border-radius: 10px; font-size: 16px; cursor: pointer; }
+        .test-accounts { margin-top: 30px; padding: 20px; background: #f7fafc; border-radius: 10px; font-size: 14px; }
+        .account-item { padding: 8px 0; border-bottom: 1px solid #e2e8f0; }
+        .app-container { display: flex; min-height: 100vh; }
+        .sidebar { width: 250px; background: #2d3748; color: white; padding: 20px 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar-header { padding: 0 20px 20px; border-bottom: 1px solid #4a5568; margin-bottom: 20px; }
+        .version-tag { display: inline-block; padding: 2px 8px; background: #667eea; border-radius: 4px; font-size: 11px; margin-left: 8px; }
+        .nav-menu { list-style: none; }
+        .nav-item { padding: 12px 20px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background: #4a5568; }
+        .nav-item.active { border-left: 3px solid #667eea; }
+        .nav-section { padding: 10px 20px 5px; font-size: 11px; color: #718096; text-transform: uppercase; }
+        .main-content { flex: 1; margin-left: 250px; padding: 30px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 15px; }
+        .btn-logout { background: #e53e3e; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .stat-value { font-size: 28px; font-weight: 700; color: #2d3748; }
+        .stat-card.income .stat-value { color: #38a169; }
+        .stat-card.expense .stat-value { color: #e53e3e; }
+        .stat-card.balance .stat-value { color: #3182ce; }
+        .content-card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .chart-container { width: 100%; height: 350px; }
+        .charts-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th, .data-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        .data-table th { background: #f7fafc; font-weight: 600; color: #4a5568; }
+        .data-table tr:hover { background: #f7fafc; }
+        .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.3s; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-warning { background: #ed8936; color: white; }
+        .btn-danger { background: #e53e3e; color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .badge-income { background: #c6f6d5; color: #22543d; }
+        .badge-expense { background: #fed7d7; color: #c53030; }
+        .badge-admin { background: #e9d8fd; color: #553c9a; }
+        .badge-user { background: #bee3f8; color: #2c5282; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #718096; }
+        .search-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+        .search-bar .form-control { width: auto; min-width: 120px; }
+        .search-btn { background: #667eea; color: white; }
+        .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 20px; align-items: center; }
+        .pagination-info { color: #718096; font-size: 14px; }
+        .filter-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 15px; }
+        .category-list { display: flex; flex-wrap: wrap; gap: 10px; }
+        .category-item { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: #f7fafc; border-radius: 20px; border: 1px solid #e2e8f0; }
+        .version-log { border-left: 3px solid #667eea; padding-left: 20px; margin-left: 10px; }
+        .version-item { margin-bottom: 30px; position: relative; }
+        .version-item::before { content: ''; position: absolute; left: -27px; top: 5px; width: 12px; height: 12px; background: #667eea; border-radius: 50%; }
+        .version-item.current::before { background: #38a169; }
+        .version-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+        .version-date { font-size: 12px; color: #718096; }
+        .version-features { list-style: none; }
+        .version-features li { padding: 6px 0; padding-left: 20px; position: relative; color: #4a5568; }
+        .version-features li::before { content: '✓'; position: absolute; left: 0; color: #38a169; }
+        .version-features.add li::before { content: '+'; color: #3182ce; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: white; border-radius: 12px; width: 90%; max-width: 500px; padding: 24px; }
+        .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+        .modal-footer { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; position: relative; height: auto; }
+            .main-content { margin-left: 0; }
+            .app-container { flex-direction: column; }
+            .charts-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div v-if="!isAuthenticated" class="login-page">
+            <div class="login-container">
+                <div class="login-header"><h1>📊 家庭记账系统</h1><p>智能记账，轻松管理家庭财务</p></div>
+                <div class="login-form">
+                    <form @submit.prevent="login">
+                        <div class="form-group"><label>用户名</label><input type="text" v-model="username" class="form-control" required></div>
+                        <div class="form-group"><label>密码</label><input type="password" v-model="password" class="form-control" required></div>
+                        <button type="submit" class="btn-login">登录系统</button>
+                    </form>
+                    <div class="test-accounts">
+                        <h3>测试账号</h3>
+                        <div class="account-item"><strong>admin</strong> / accounting123 <span class="badge badge-admin">管理员</span></div>
+                        <div class="account-item"><strong>爸爸</strong> / 123 <span class="badge badge-user">用户</span></div>
+                        <div class="account-item"><strong>妈妈</strong> / 123 <span class="badge badge-user">用户</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div v-else class="app-container">
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <h2>📊 记账<span class="version-tag">v{{ currentVersion }}</span></h2>
+                    <p>欢迎，{{ user?.username }}</p>
+                </div>
+                <ul class="nav-menu">
+                    <li class="nav-section">数据</li>
+                    <li class="nav-item" :class="{ active: currentPage === 'dashboard' }" @click="currentPage = 'dashboard'">📈 总览</li>
+                    <li class="nav-item" :class="{ active: currentPage === 'records' }" @click="currentPage = 'records'">📝 记账</li>
+                    <li class="nav-item" :class="{ active: currentPage === 'charts' }" @click="currentPage = 'charts'">📉 图表</li>
+                    <li class="nav-section">设置</li>
+                    <li class="nav-item" :class="{ active: currentPage === 'categories' }" @click="currentPage = 'categories'">🏷️ 分类</li>
+                    <li v-if="user?.role === 'admin'" class="nav-item" :class="{ active: currentPage === 'users' }" @click="currentPage = 'users'">👥 用户</li>
+                    <li class="nav-item" :class="{ active: currentPage === 'changelog' }" @click="currentPage = 'changelog'">📜 日志</li>
+                </ul>
+            </aside>
+            
+            <main class="main-content">
+                <!-- 总览 -->
+                <div v-if="currentPage === 'dashboard'">
+                    <div class="header">
+                        <h1>📈 财务总览</h1>
+                        <div><span>{{ user?.username }}</span> <button class="btn-logout" @click="logout">退出</button></div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card income"><h3>总收入</h3><div class="stat-value">¥{{ stats.income.toFixed(2) }}</div></div>
+                        <div class="stat-card expense"><h3>总支出</h3><div class="stat-value">¥{{ stats.expense.toFixed(2) }}</div></div>
+                        <div class="stat-card balance"><h3>余额</h3><div class="stat-value">¥{{ stats.balance.toFixed(2) }}</div></div>
+                        <div class="stat-card"><h3>笔数</h3><div class="stat-value">{{ stats.count }}</div></div>
+                    </div>
+                    <div class="content-card">
+                        <h2>最近记录</h2>
+                        <table v-if="recentRecords.length > 0" class="data-table">
+                            <thead><tr><th>ID</th><th v-if="user?.role === 'admin'">用户</th><th>日期</th><th>描述</th><th>分类</th><th>类型</th><th>金额</th></tr></thead>
+                            <tbody>
+                                <tr v-for="r in recentRecords" :key="r.id">
+                                    <td>{{ r.id }}</td>
+                                    <td v-if="user?.role === 'admin'"><span class="badge" :class="r.user_name === 'admin' ? 'badge-admin' : 'badge-user'">{{ r.user_name }}</span></td>
+                                    <td>{{ formatDate(r.record_date) }}</td>
+                                    <td>{{ r.description }}</td>
+                                    <td>{{ r.category_name }}</td>
+                                    <td><span class="badge" :class="r.type === 'income' ? 'badge-income' : 'badge-expense'">{{ r.type === 'income' ? '收入' : '支出' }}</span></td>
+                                    <td :style="{ color: r.type === 'income' ? '#38a169' : '#e53e3e' }">¥{{ parseFloat(r.amount).toFixed(2) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="empty-state"><p>暂无记录</p></div>
+                    </div>
+                </div>
+                
+                <!-- 记账 -->
+                <div v-if="currentPage === 'records'">
+                    <div class="header">
+                        <h1>📝 记账管理</h1>
+                        <button class="btn btn-primary" @click="openAddRecord">+ 新增</button>
+                    </div>
+                    <div class="content-card">
+                        <div class="search-bar">
+                            <select v-if="user?.role === 'admin'" v-model="searchParams.userId" class="form-control" @change="fetchRecords(1)"><option value="">全部用户</option><option v-for="u in allUsers" :key="u.id" :value="u.id">{{ u.username }}</option></select>
+                            <input type="text" v-model="searchParams.keyword" class="form-control" placeholder="搜索...">
+                            <select v-model="searchParams.category" class="form-control"><option value="">全部分类</option><option v-for="c in categoryList" :key="c.id" :value="c.name">{{ c.name }}</option></select>
+                            <select v-model="searchParams.type" class="form-control"><option value="">全部类型</option><option value="income">收入</option><option value="expense">支出</option></select>
+                            <input type="date" v-model="searchParams.startDate" class="form-control">
+                            <input type="date" v-model="searchParams.endDate" class="form-control">
+                            <button class="btn search-btn" @click="fetchRecords(1)">查询</button>
+                            <button class="btn" @click="clearSearch">清除</button>
+                        </div>
+                        <table v-if="records.length > 0" class="data-table">
+                            <thead><tr><th>ID</th><th v-if="user?.role === 'admin'">用户</th><th>日期</th><th>描述</th><th>分类</th><th>类型</th><th>金额</th><th>操作</th></tr></thead>
+                            <tbody>
+                                <tr v-for="r in records" :key="r.id">
+                                    <td>{{ r.id }}</td>
+                                    <td v-if="user?.role === 'admin'"><span class="badge" :class="r.user_name === 'admin' ? 'badge-admin' : 'badge-user'">{{ r.user_name }}</span></td>
+                                    <td>{{ formatDate(r.record_date) }}</td>
+                                    <td>{{ r.description }}</td>
+                                    <td>{{ r.category_name }}</td>
+                                    <td><span class="badge" :class="r.type === 'income' ? 'badge-income' : 'badge-expense'">{{ r.type === 'income' ? '收入' : '支出' }}</span></td>
+                                    <td :style="{ color: r.type === 'income' ? '#38a169' : '#e53e3e' }">¥{{ parseFloat(r.amount).toFixed(2) }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning" @click="openEditRecord(r)">编辑</button>
+                                        <button class="btn btn-sm btn-danger" @click="deleteRecord(r.id)">删除</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div v-else class="empty-state"><p>没有记录</p></div>
+                        <div v-if="pagination.total > 0" class="pagination">
+                            <button class="btn btn-sm" @click="fetchRecords(pagination.page - 1)" :disabled="pagination.page <= 1">上一页</button>
+                            <span class="pagination-info">第{{ pagination.page }}/{{ Math.ceil(pagination.total / pagination.limit) }}页 共{{ pagination.total }}条</span>
+                            <button class="btn btn-sm" @click="fetchRecords(pagination.page + 1)" :disabled="pagination.page >= Math.ceil(pagination.total / pagination.limit)">下一页</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 图表 -->
+                <div v-if="currentPage === 'charts'">
+                    <div class="header"><h1>📉 统计图表</h1></div>
+                    <div class="content-card">
+                        <div class="filter-row">
+                            <select v-if="user?.role === 'admin'" v-model="chartFilter.userId" class="form-control" @change="renderCharts"><option value="">全部用户</option><option v-for="u in allUsers" :key="u.id" :value="u.id">{{ u.username }}</option></select>
+                            <select v-model="chartFilter.type" class="form-control" @change="renderCharts"><option value="all">全部</option><option value="month">本月</option><option value="year">本年</option></select>
+                            <input type="date" v-model="chartFilter.startDate" class="form-control">
+                            <input type="date" v-model="chartFilter.endDate" class="form-control">
+                            <button class="btn btn-primary" @click="renderCharts">应用</button>
+                        </div>
+                    </div>
+                    <div class="charts-row">
+                        <div class="content-card"><h2>收支趋势</h2><div id="chart-trend" class="chart-container"></div></div>
+                        <div class="content-card"><h2>支出分类</h2><div id="chart-expense" class="chart-container"></div></div>
+                    </div>
+                    <div class="charts-row">
+                        <div class="content-card"><h2>收入分类</h2><div id="chart-income" class="chart-container"></div></div>
+                        <div class="content-card"><h2>月度对比</h2><div id="chart-monthly" class="chart-container"></div></div>
+                    </div>
+                </div>
+                
+                <!-- 分类 -->
+                <div v-if="currentPage === 'categories'">
+                    <div class="header"><h1>🏷️ 分类配置</h1><button class="btn btn-primary" @click="showAddCategory = true">+ 新增</button></div>
+                    <div class="content-card">
+                        <h2>支出分类</h2>
+                        <div class="category-list">
+                            <div v-for="c in expenseCategories" :key="c.id" class="category-item"><span>{{ c.name }}</span><button class="btn btn-sm btn-danger" @click="deleteCategory(c.id)" v-if="getCategoryUsage(c.id) === 0">×</button></div>
+                        </div>
+                    </div>
+                    <div class="content-card">
+                        <h2>收入分类</h2>
+                        <div class="category-list">
+                            <div v-for="c in incomeCategories" :key="c.id" class="category-item"><span>{{ c.name }}</span><button class="btn btn-sm btn-danger" @click="deleteCategory(c.id)" v-if="getCategoryUsage(c.id) === 0">×</button></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 用户管理 -->
+                <div v-if="currentPage === 'users' && user?.role === 'admin'">
+                    <div class="header"><h1>👥 用户管理</h1><button class="btn btn-primary" @click="openAddUser">+ 新增</button></div>
+                    <div class="content-card">
+                        <div class="search-bar">
+                            <input type="text" v-model="userSearchKeyword" class="form-control" placeholder="搜索用户..." style="flex:1;max-width:300px;">
+                            <button class="btn search-btn" @click="searchUsers">查询</button>
+                        </div>
+                        <table class="data-table">
+                            <thead><tr><th>ID</th><th>用户名</th><th>邮箱</th><th>角色</th><th>创建时间</th><th>操作</th></tr></thead>
+                            <tbody>
+                                <tr v-for="u in filteredUsers" :key="u.id">
+                                    <td>{{ u.id }}</td>
+                                    <td>{{ u.username }}</td>
+                                    <td>{{ u.email }}</td>
+                                    <td><span class="badge" :class="u.role === 'admin' ? 'badge-admin' : 'badge-user'">{{ u.role === 'admin' ? '管理员' : '用户' }}</span></td>
+                                    <td>{{ formatDate(u.created_at) }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-warning" @click="openEditUser(u)">编辑</button>
+                                        <button class="btn btn-sm btn-danger" @click="deleteUser(u.id)" v-if="u.id !== user.id">删除</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- 版本日志 -->
+                <div v-if="currentPage === 'changelog'">
+                    <div class="header"><h1>📜 版本日志</h1></div>
+                    <div class="content-card">
+                        <div class="version-log">
+                            <div class="version-item current"><div class="version-title">v1.3.0 <span class="badge badge-income">当前</span></div><div class="version-date">2026-03-12</div>
+                                <ul class="version-features add"><li>记账支持时间筛选、分页、编辑</li><li>统计图表支持时间筛选</li><li>用户管理支持搜索编辑</li></ul></div>
+                            <div class="version-item"><div class="version-title">v1.2.0</div><div class="version-date">2026-03-12</div>
+                                <ul class="version-features add"><li>新增统计图表功能</li><li>新增分类配置</li><li>新增用户管理</li></ul></div>
+                            <div class="version-item"><div class="version-title">v1.0.0</div><div class="version-date">2026-03-10</div>
+                                <ul class="version-features"><li>基础记账功能</li><li>用户登录认证</li></ul></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 记录模态框 -->
+                <div v-if="showRecordModal" class="modal-overlay" @click.self="showRecordModal = false">
+                    <div class="modal-content">
+                        <div class="modal-title">{{ editingRecord.id ? '编辑记录' : '新增记录' }}</div>
+                        <div class="form-group"><label>日期</label><input type="date" v-model="editingRecord.record_date" class="form-control"></div>
+                        <div class="form-group"><label>描述</label><input type="text" v-model="editingRecord.description" class="form-control"></div>
+                        <div class="form-group"><label>类型</label><select v-model="editingRecord.type" class="form-control" @change="editingRecord.category = ''"><option value="expense">支出</option><option value="income">收入</option></select></div>
+                        <div class="form-group"><label>分类</label><select v-model="editingRecord.category" class="form-control"><option value="">选择分类</option><option v-for="c in filteredCategories" :key="c.id" :value="c.name">{{ c.name }}</option></select></div>
+                        <div class="form-group"><label>金额</label><input type="number" v-model="editingRecord.amount" class="form-control"></div>
+                        <div class="modal-footer"><button class="btn" @click="showRecordModal = false">取消</button><button class="btn btn-primary" @click="saveRecord">保存</button></div>
+                    </div>
+                </div>
+                
+                <!-- 分类模态框 -->
+                <div v-if="showAddCategory" class="modal-overlay" @click.self="showAddCategory = false">
+                    <div class="modal-content">
+                        <div class="modal-title">新增分类</div>
+                        <div class="form-group"><label>名称</label><input type="text" v-model="newCategory.name" class="form-control"></div>
+                        <div class="form-group"><label>类型</label><select v-model="newCategory.type" class="form-control"><option value="expense">支出</option><option value="income">收入</option></select></div>
+                        <div class="form-group"><label>颜色</label><input type="color" v-model="newCategory.color" class="form-control" style="height:50px;"></div>
+                        <div class="modal-footer"><button class="btn" @click="showAddCategory = false">取消</button><button class="btn btn-primary" @click="addCategory">保存</button></div>
+                    </div>
+                </div>
+                
+                <!-- 用户模态框 -->
+                <div v-if="showUserModal" class="modal-overlay" @click.self="showUserModal = false">
+                    <div class="modal-content">
+                        <div class="modal-title">{{ editingUser.id ? '编辑用户' : '新增用户' }}</div>
+                        <div class="form-group"><label>用户名</label><input type="text" v-model="editingUser.username" class="form-control" :disabled="!!editingUser.id"></div>
+                        <div v-if="!editingUser.id" class="form-group"><label>密码</label><input type="password" v-model="editingUser.password" class="form-control"></div>
+                        <div class="form-group"><label>邮箱</label><input type="email" v-model="editingUser.email" class="form-control"></div>
+                        <div class="form-group"><label>角色</label><select v-model="editingUser.role" class="form-control"><option value="user">用户</option><option value="admin">管理员</option></select></div>
+                        <div class="modal-footer"><button class="btn" @click="showUserModal = false">取消</button><button class="btn btn-primary" @click="saveUser">保存</button></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+    
+    <script>
+        const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+        createApp({
+            setup() {
+                const currentVersion = ref('1.3.0');
+                const isAuthenticated = ref(localStorage.getItem('token') !== null);
+                const user = ref(JSON.parse(localStorage.getItem('user') || 'null'));
+                const token = ref(localStorage.getItem('token') || '');
+                const currentPage = ref('dashboard');
+                const username = ref(''), password = ref('');
+                
+                const stats = ref({ income: 0, expense: 0, balance: 0, count: 0 });
+                const records = ref([]);
+                const recentRecords = ref([]);
+                const users = ref([]);
+                const allUsers = ref([]);
+                const categories = ref([]);
+                const categoryList = ref([]);
+                
+                const searchParams = ref({ keyword: '', category: '', type: '', startDate: '', endDate: '', userId: '' });
+                const pagination = ref({ page: 1, limit: 10, total: 0 });
+                const userSearchKeyword = ref('');
+                
+                const showRecordModal = ref(false);
+                const showAddCategory = ref(false);
+                const showUserModal = ref(false);
+                
+                const editingRecord = ref({ id: null, record_date: new Date().toISOString().split('T')[0], description: '', category: '', type: 'expense', amount: '' });
+                const newCategory = ref({ name: '', type: 'expense', color: '#667eea' });
+                const editingUser = ref({ id: null, username: '', password: '', email: '', role: 'user' });
+                
+                const chartFilter = ref({ type: 'all', startDate: '', endDate: '', userId: '' });
+                
+                const expenseCategories = computed(() => categories.value.filter(c => c.type === 'expense'));
+                const incomeCategories = computed(() => categories.value.filter(c => c.type === 'income'));
+                const filteredCategories = computed(() => categories.value.filter(c => c.type === editingRecord.value.type));
+                const filteredUsers = computed(() => {
+                    if (!userSearchKeyword.value) return users.value;
+                    const kw = userSearchKeyword.value.toLowerCase();
+                    return users.value.filter(u => u.username.toLowerCase().includes(kw) || u.email?.toLowerCase().includes(kw));
+                });
+                
+                function getHeaders() { return { 'Authorization': `Bearer ${token.value}`, 'Content-Type': 'application/json' }; }
+                
+                async function login() {
+                    try {
+                        const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: username.value, password: password.value }) });
+                        const data = await res.json();
+                        if (data.success) {
+                            token.value = data.token; user.value = data.user;
+                            localStorage.setItem('token', data.token); localStorage.setItem('user', JSON.stringify(data.user));
+                            isAuthenticated.value = true;
+                            await loadData();
+                        } else alert(data.message);
+                    } catch (e) { alert('网络错误'); }
+                }
+                
+                function logout() { isAuthenticated.value = false; user.value = null; token.value = ''; localStorage.removeItem('token'); localStorage.removeItem('user'); }
+                
+                async function loadData() { await Promise.all([fetchStats(), fetchCategories(), fetchRecords(), fetchUsers()]); }
+                
+                async function fetchStats() {
+                    try { const res = await fetch('/api/stats', { headers: getHeaders() }); const d = await res.json(); if (d.success) stats.value = d.data; } catch (e) {}
+                }
+                
+                async function fetchCategories() {
+                    try { const res = await fetch('/api/categories', { headers: getHeaders() }); const d = await res.json(); if (d.success) { categories.value = d.data; categoryList.value = d.data; } } catch (e) {}
+                }
+                
+                async function fetchUsers() {
+                    if (user.value?.role !== 'admin') return;
+                    try { const res = await fetch('/api/users', { headers: getHeaders() }); const d = await res.json(); if (d.success) { users.value = d.data; allUsers.value = d.data; } } catch (e) {}
+                }
+                
+                async function fetchRecords(page = 1) {
+                    pagination.value.page = page;
+                    const params = new URLSearchParams();
+                    if (searchParams.value.keyword) params.append('keyword', searchParams.value.keyword);
+                    if (searchParams.value.category) params.append('category', searchParams.value.category);
+                    if (searchParams.value.type) params.append('type', searchParams.value.type);
+                    if (searchParams.value.startDate) params.append('startDate', searchParams.value.startDate);
+                    if (searchParams.value.endDate) params.append('endDate', searchParams.value.endDate);
+                    if (searchParams.value.userId) params.append('userId', searchParams.value.userId);
+                    params.append('limit', pagination.value.limit);
+                    params.append('offset', (page - 1) * pagination.value.limit);
+                    try {
+                        const res = await fetch(`/api/records?${params}`, { headers: getHeaders() });
+                        const d = await res.json();
+                        if (d.success) { records.value = d.data; recentRecords.value = d.data.slice(0, 5); pagination.value.total = d.total; }
+                    } catch (e) {}
+                }
+                
+                function clearSearch() { searchParams.value = { keyword: '', category: '', type: '', startDate: '', endDate: '', userId: '' }; fetchRecords(1); }
+                function searchUsers() { /* filteredUsers computed handles this */ }
+                
+                function openAddRecord() { editingRecord.value = { id: null, record_date: new Date().toISOString().split('T')[0], description: '', category: '', type: 'expense', amount: '' }; showRecordModal.value = true; }
+                function openEditRecord(r) { editingRecord.value = { id: r.id, record_date: r.record_date.split('T')[0], description: r.description, category: r.category_name, type: r.type, amount: r.amount }; showRecordModal.value = true; }
+                
+                async function saveRecord() {
+                    const url = editingRecord.value.id ? `/api/records/${editingRecord.value.id}` : '/api/records';
+                    const method = editingRecord.value.id ? 'PUT' : 'POST';
+                    try {
+                        const res = await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(editingRecord.value) });
+                        const d = await res.json();
+                        if (d.success) { showRecordModal.value = false; fetchRecords(pagination.value.page); fetchStats(); }
+                        else alert(d.message);
+                    } catch (e) { alert('网络错误'); }
+                }
+                
+                async function deleteRecord(id) {
+                    if (!confirm('确定删除？')) return;
+                    try { await fetch(`/api/records/${id}`, { method: 'DELETE', headers: getHeaders() }); fetchRecords(pagination.value.page); fetchStats(); } catch (e) {}
+                }
+                
+                async function addCategory() {
+                    try { const res = await fetch('/api/categories', { method: 'POST', headers: getHeaders(), body: JSON.stringify(newCategory.value) }); const d = await res.json(); if (d.success) { showAddCategory.value = false; newCategory.value = { name: '', type: 'expense', color: '#667eea' }; fetchCategories(); } else alert(d.message); } catch (e) {}
+                }
+                
+                async function deleteCategory(id) { if (!confirm('确定删除？')) return; try { await fetch(`/api/categories/${id}`, { method: 'DELETE', headers: getHeaders() }); fetchCategories(); } catch (e) {} }
+                
+                function getCategoryUsage(id) { return records.value.filter(r => r.category_id === id).length; }
+                
+                function openAddUser() { editingUser.value = { id: null, username: '', password: '', email: '', role: 'user' }; showUserModal.value = true; }
+                function openEditUser(u) { editingUser.value = { id: u.id, username: u.username, password: '', email: u.email || '', role: u.role }; showUserModal.value = true; }
+                
+                async function saveUser() {
+                    const url = editingUser.value.id ? `/api/users/${editingUser.value.id}` : '/api/users';
+                    const method = editingUser.value.id ? 'PUT' : 'POST';
+                    try {
+                        const res = await fetch(url, { method, headers: getHeaders(), body: JSON.stringify(editingUser.value) });
+                        const d = await res.json();
+                        if (d.success) { showUserModal.value = false; fetchUsers(); }
+                        else alert(d.message);
+                    } catch (e) { alert('网络错误'); }
+                }
+                
+                async function deleteUser(id) { if (!confirm('确定删除？')) return; try { await fetch(`/api/users/${id}`, { method: 'DELETE', headers: getHeaders() }); fetchUsers(); } catch (e) {} }
+                
+                function formatDate(d) { return new Date(d).toLocaleDateString('zh-CN'); }
+                
+                function renderCharts() {
+                    nextTick(() => {
+                        if (currentPage.value !== 'charts') return;
+                        let filtered = records.value;
+                        // 管理员可以按用户筛选
+                        if (user.value?.role === 'admin' && chartFilter.value.userId) {
+                            filtered = filtered.filter(r => r.user_id == chartFilter.value.userId);
+                        }
+                        if (chartFilter.value.startDate) filtered = filtered.filter(r => r.record_date >= chartFilter.value.startDate);
+                        if (chartFilter.value.endDate) filtered = filtered.filter(r => r.record_date <= chartFilter.value.endDate);
+                        
+                        const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+                        const expenseByMonth = new Array(12).fill(0), incomeByMonth = new Array(12).fill(0);
+                        filtered.forEach(r => { const m = new Date(r.record_date).getMonth(); if (r.type === 'expense') expenseByMonth[m] += parseFloat(r.amount); else incomeByMonth[m] += parseFloat(r.amount); });
+                        
+                        const trendChart = echarts.init(document.getElementById('chart-trend'));
+                        trendChart.setOption({ tooltip: { trigger: 'axis' }, legend: { data: ['收入','支出'] }, xAxis: { type: 'category', data: months }, yAxis: { type: 'value' }, series: [{ name: '收入', type: 'line', data: incomeByMonth, itemStyle: { color: '#38a169' } }, { name: '支出', type: 'line', data: expenseByMonth, itemStyle: { color: '#e53e3e' } }] });
+                        
+                        const expenseData = {};
+                        filtered.filter(r => r.type === 'expense').forEach(r => { const c = r.category_name || '其他'; expenseData[c] = (expenseData[c] || 0) + parseFloat(r.amount); });
+                        const expenseChart = echarts.init(document.getElementById('chart-expense'));
+                        expenseChart.setOption({ tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' }, series: [{ type: 'pie', radius: '50%', data: Object.entries(expenseData).map(([k,v]) => ({ name: k, value: v })) }] });
+                        
+                        const incomeData = {};
+                        filtered.filter(r => r.type === 'income').forEach(r => { const c = r.category_name || '其他'; incomeData[c] = (incomeData[c] || 0) + parseFloat(r.amount); });
+                        const incomeChart = echarts.init(document.getElementById('chart-income'));
+                        incomeChart.setOption({ tooltip: { trigger: 'item', formatter: '{b}: ¥{c} ({d}%)' }, series: [{ type: 'pie', radius: '50%', data: Object.entries(incomeData).map(([k,v]) => ({ name: k, value: v })) }] });
+                        
+                        const monthlyChart = echarts.init(document.getElementById('chart-monthly'));
+                        monthlyChart.setOption({ tooltip: { trigger: 'axis' }, legend: { data: ['收入','支出'] }, xAxis: { type: 'category', data: months }, yAxis: { type: 'value' }, series: [{ name: '收入', type: 'bar', data: incomeByMonth, itemStyle: { color: '#38a169' } }, { name: '支出', type: 'bar', data: expenseByMonth, itemStyle: { color: '#e53e3e' } }] });
+                    });
+                }
+                
+                watch(currentPage, (p) => { if (p === 'charts') setTimeout(renderCharts, 100); });
+                onMounted(() => { if (isAuthenticated.value && token.value) loadData(); });
+                
+                return { currentVersion, isAuthenticated, user, currentPage, username, password, stats, records, recentRecords, users, allUsers, categories, categoryList, expenseCategories, incomeCategories, filteredCategories, filteredUsers, searchParams, pagination, userSearchKeyword, showRecordModal, showAddCategory, showUserModal, editingRecord, newCategory, editingUser, chartFilter, login, logout, fetchRecords, clearSearch, searchUsers, openAddRecord, openEditRecord, saveRecord, deleteRecord, addCategory, deleteCategory, getCategoryUsage, openAddUser, openEditUser, saveUser, deleteUser, formatDate, renderCharts };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
